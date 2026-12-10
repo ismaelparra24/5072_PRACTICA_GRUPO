@@ -1,0 +1,135 @@
+Aquí tenéis el 6 completo, respondiendo a lo mismo que me preguntasteis del 5. Lo he ejecutado con vuestra semilla (2004) y funciona.
+
+## Qué pide el ejercicio 6
+
+Explorar y visualizar los datos **solo con entrenamiento** (`Xr_train`, `yr_train`, `Xc_train`, `yc_train`), sin mirar el test. Tiene tres partes:
+
+- **6.1 Regresión:** `describe()`, histogramas, nubes de puntos, identificar dos variables con comportamientos distintos e interpretar la dispersión del objetivo.
+- **6.2 Clasificación:** proporción de clases y distribución de los sensores separando por etiqueta. Incluye una pregunta.
+- **6.3 Ausentes:** `NaN` por columna, solo con train y sin imputar.
+
+## Código (una celda por apartado)
+
+**6.1**
+```python
+display(Xr_train.describe().round(2))
+display(yr_train.describe().round(2).to_frame())
+
+fig, axes = plt.subplots(2, 3, figsize=(12, 6))
+for ax, col in zip(axes.ravel(), Xr_train.columns):
+    ax.hist(Xr_train[col].dropna(), bins=20, edgecolor='white')
+    ax.set(title=col, xlabel=col, ylabel='Frecuencia')
+fig.suptitle('Regresión · distribución de las características (train)')
+plt.tight_layout()
+plt.show()
+
+fig, ax = plt.subplots(figsize=(6, 4))
+ax.hist(yr_train, bins=25, edgecolor='white')
+ax.set(title='Distribución de consumo_kwh (train)', xlabel='consumo_kwh', ylabel='Frecuencia')
+plt.tight_layout()
+plt.show()
+
+fig, axes = plt.subplots(2, 3, figsize=(13, 7))
+for ax, col in zip(axes.ravel(), Xr_train.columns):
+    ax.scatter(Xr_train[col], yr_train, s=10, alpha=.5)
+    ax.set(title=col, xlabel=col, ylabel='consumo_kwh')
+plt.tight_layout()
+plt.show()
+```
+
+**6.2**
+```python
+print('Proporción de clases en train:')
+display(yc_train.value_counts(normalize=True).sort_index().round(3).to_frame('proporcion'))
+
+fig, axes = plt.subplots(2, 4, figsize=(14, 6))
+for ax, col in zip(axes.ravel(), Xc_train.columns):
+    for clase, color in [(0, 'tab:blue'), (1, 'tab:red')]:
+        ax.hist(Xc_train.loc[yc_train == clase, col].dropna(), bins=20,
+                alpha=.55, color=color, label=f'clase {clase}')
+    ax.set_title(col)
+    ax.legend(fontsize=7)
+fig.suptitle('Clasificación · distribución de cada sensor según la etiqueta (train)')
+plt.tight_layout()
+plt.show()
+
+tabla = pd.DataFrame({
+    'media clase 0': Xc_train.loc[yc_train == 0].mean(),
+    'media clase 1': Xc_train.loc[yc_train == 1].mean(),
+})
+tabla['dif. estandarizada'] = (tabla['media clase 1'] - tabla['media clase 0']) / Xc_train.std()
+tabla['|dif|'] = np.abs(tabla['dif. estandarizada'])
+display(tabla.sort_values('|dif|', ascending=False).round(3))
+```
+
+**6.3**
+```python
+nan_reg = (Xr_train.isna().mean() * 100).round(1)
+nan_cls = (Xc_train.isna().mean() * 100).round(1)
+display(nan_reg.to_frame('% NaN regresión (train)'))
+display(nan_cls.to_frame('% NaN clasificación (train)'))
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 4))
+axes[0].bar(nan_reg.index, nan_reg.values)
+axes[0].set(title='Regresión · % de NaN por columna (train)', ylabel='% NaN')
+axes[1].bar(nan_cls.index, nan_cls.values)
+axes[1].set(title='Clasificación · % de NaN por columna (train)', ylabel='% NaN')
+for ax in axes:
+    ax.tick_params(axis='x', rotation=45)
+plt.tight_layout()
+plt.show()
+
+print('Filas de train con al menos un NaN:')
+print(f'  regresión     : {Xr_train.isna().any(axis=1).mean():.1%}')
+print(f'  clasificación : {Xc_train.isna().any(axis=1).mean():.1%}')
+```
+
+## Qué hace y qué sale
+
+**6.1**
+- `describe()` resume cada variable: media, desviación, mínimo, máximo y percentiles. Se usa `.dropna()` en los histogramas porque `hist` no admite `NaN`.
+- El consumo tiene media 1497,6 kWh y desviación 116,0, con rango de 1125 a 1898. El histograma es campaniforme y simétrico.
+- En la rejilla de dispersión, `potencia_kw` muestra una tendencia ascendente clara y `temperatura_c` una más suave. `horas_dia`, `carga_pct`, `antiguedad_anos` y `humedad_pct` son nubes sin tendencia visible.
+
+**6.2**
+- Las clases están en 0,6 / 0,4.
+- `sensor_7`, `sensor_3`, `sensor_2` y `sensor_8` son los que más separan las clases. Por ejemplo, la media de `sensor_7` es −1,23 en la clase 0 y 1,22 en la clase 1. La diferencia estandarizada va de 1,14 a 1,55.
+- El resto tiene diferencias casi nulas (de 0,05 a 0,18).
+
+**6.3**
+- Los `NaN` por columna en train van de 6,2 % a 8,2 % en regresión y de 7,3 % a 8,8 % en clasificación, repartidos de forma pareja. Son cifras algo distintas de las de la sección 4 porque aquí solo se mira el 80 % de train.
+- Tienen al menos un `NaN` el 36,9 % de las filas de regresión y el 48,2 % de las de clasificación.
+
+## ¿Cumple lo que pide y responde las preguntas?
+
+Sí. Pegad estos textos en las celdas Markdown correspondientes.
+
+**6.1: dos variables con comportamientos distintos y dispersión del objetivo**
+```markdown
+`potencia_kw` y `carga_pct` se comportan de forma distinta: el consumo crece claramente con `potencia_kw`, mientras que con `carga_pct` la nube de puntos no muestra tendencia. `temperatura_c` tiene una relación positiva más débil que `potencia_kw`. El consumo tiene media ≈ 1498 kWh y desviación ≈ 116 kWh, con rango de 1125 a 1898 kWh, y una distribución aproximadamente simétrica. Esa dispersión es la que los modelos tendrán que explicar. Las relaciones son descriptivas: no implican causalidad.
+```
+
+**6.2: pregunta del enunciado**
+```markdown
+Los sensores 7, 3, 2 y 8 son los que más separan las clases, aunque los histogramas se solapan bastante. No basta esa impresión para asegurar que sean buenas variables predictoras: es un análisis de una variable cada vez, algunas pueden ser redundantes entre sí, y una variable con medias parecidas (como `sensor_1`, donde la clase 1 tiene más dispersión) puede aportar algo combinada con otras. La capacidad predictiva real se mide con validación cruzada.
+```
+
+**6.3**
+```markdown
+Los ausentes están repartidos de forma uniforme, cerca de la tasa simulada. Aunque cada columna pierde menos del 9 %, el 36,9 % de las filas de regresión y el 48,2 % de las de clasificación tienen algún `NaN`. Eliminar filas incompletas supondría perder entre un tercio y la mitad del entrenamiento, así que imputaremos más adelante, dentro del `Pipeline`. Aquí solo inspeccionamos.
+```
+
+## Resumen en pocas líneas
+- Explorasteis solo el 80 % de train, sin tocar test.
+- Regresión: consumo centrado en 1498 kWh y relacionado sobre todo con `potencia_kw`; `carga_pct` no se relaciona.
+- Clasificación: clases 60/40 y cuatro sensores que separan mejor, aunque con solape.
+- `NaN`: ~8 % por columna, pero casi la mitad de las filas tienen alguno, así que hay que imputar.
+
+## ¿Solo contenido de los notebooks?
+
+Casi todo. Esta versión usa `describe`, `hist`, `scatter`, `subplots`, `bar`, `.loc`, `.mean`, `.std`, `np.abs`, `sort_values` e `isna().mean()`, que están en los notebooks. Hay dos excepciones que no aparecen en ellos:
+
+- **`.dropna()`** en los histogramas. Es necesario porque `hist` falla con `NaN`.
+- **`.any(axis=1)`** en las dos últimas líneas de 6.3. Es opcional: podéis borrar esas líneas y no pasa nada.
+
+En el notebook completo que os pasé antes, el 6.1 y el 6.2 usan `corrwith`, `groupby` y `key=np.abs`, que **no** están en clase. Esta versión los evita. Si queréis, regenero el notebook con este código.
